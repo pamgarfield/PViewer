@@ -298,7 +298,7 @@ pub(super) fn display_image_for_box(img: &::image::RgbaImage, fit_box: Option<(u
                 dw,
                 dh,
                 false,
-                pviewer::image::processor::ResampleFilterMode::Bicubic,
+                pviewer::image::processor::ResampleFilterMode::Bilinear,
             );
             let edge = scaled.width().max(scaled.height());
             let slint_img = Image::from_rgba8(pixel_buffer(&scaled));
