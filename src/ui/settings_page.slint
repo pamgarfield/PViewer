@@ -1,0 +1,279 @@
+// Settings & About page (SettingsScrollViewer in MainWindow.xaml), plus the PRD §10 privacy cards.
+
+import { Theme, Fonts } from "theme.slint";
+import { SettingsCard, ToggleSwitch, WinSlider, WinComboBox, ComboDropDown, StdButton, Glyph } from "components.slint";
+
+component SectionHeader inherits VerticalLayout {
+    in property <string> text;
+    in property <length> top: 4px;
+    in property <length> bottom: 6px;
+    padding-top: root.top;
+    padding-bottom: root.bottom;
+    Text {
+        text: root.text;
+        font-size: 14px;
+        font-weight: 600;
+        color: Theme.foreground;
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in-out property <bool> auto-copy;
+    in-out property <bool> ask-to-save: true;
+    in-out property <bool> loop-folder: true;
+    in-out property <float> jpeg-quality: 85;
+    in-out property <int> theme-index: 0;
+    in-out property <bool> remember-recent: true;
+    in-out property <bool> combo-open;
+    in property <int> combo-keyboard-index: -1;
+    callback setting-toggled(string, bool);
+    callback jpeg-quality-changed(float);
+    callback theme-selected(int);
+    callback action(string);
+
+    property <[string]> theme-items: ["Use system setting", "Dark", "Light"];
+
+    background: Theme.app-background;
+
+    flick := Flickable {
+        content-width: self.width;
+        content-height: page.preferred-height;
+        page := VerticalLayout {
+            padding-left: 32px;
+            padding-right: 32px;
+            padding-top: 24px;
+            padding-bottom: 32px;
+            alignment: start;
+            HorizontalLayout {
+                alignment: start;
+                VerticalLayout {
+                    width: 680px;
+                    spacing: 4px;
+                    VerticalLayout {
+                        padding-bottom: 20px;
+                        Text {
+                            text: "Settings";
+                            font-size: 20px;
+                            font-weight: 600;
+                            color: Theme.foreground;
+                        }
+                    }
+
+                    SectionHeader {
+                        text: "Viewing & Editing";
+                    }
+
+                    SettingsCard {
+                        title: "Auto copy changes to clipboard";
+                        subtitle: "Automatically copy edited images to clipboard";
+                        ToggleSwitch {
+                            checked <=> root.auto-copy;
+                            toggled(v) => {
+                                root.setting-toggled("auto-copy", v);
+                            }
+                        }
+                    }
+
+                    SettingsCard {
+                        title: "Ask to save edited images";
+                        subtitle: "Prompt before closing or navigating away from unsaved edits";
+                        ToggleSwitch {
+                            checked <=> root.ask-to-save;
+                            toggled(v) => {
+                                root.setting-toggled("ask-to-save", v);
+                            }
+                        }
+                    }
+
+                    SettingsCard {
+                        title: "Loop folder navigation";
+                        subtitle: "Wrap around when reaching the first or last image in a folder";
+                        ToggleSwitch {
+                            checked <=> root.loop-folder;
+                            toggled(v) => {
+                                root.setting-toggled("loop-folder", v);
+                            }
+                        }
+                    }
+
+                    SettingsCard {
+                        title: "JPEG save quality";
+                        subtitle: "Default compression quality when saving .jpg files (1-100)";
+                        WinSlider {
+                            width: 180px;
+                            minimum: 10;
+                            maximum: 100;
+                            step: 1;
+                            value <=> root.jpeg-quality;
+                            changed(v) => {
+                                root.jpeg-quality-changed(v);
+                            }
+                        }
+                    }
+
+                    SectionHeader {
+                        text: "Appearance";
+                        top: 16px;
+                    }
+
+                    SettingsCard {
+                        glyph: "\u{E790}";
+                        title: "App theme";
+                        subtitle: "Select which app theme to display";
+                        combo := WinComboBox {
+                            width: 190px;
+                            current-text: root.theme-items[root.theme-index];
+                            open-requested => {
+                                root.combo-open = true;
+                            }
+                        }
+                    }
+
+                    SettingsCard {
+                        title: "Default file associations";
+                        subtitle: "Set PViewer as your default photo viewer in Windows Settings";
+                        StdButton {
+                            horizontal-stretch: 0;
+                            text: "Open Default Apps";
+                            clicked => {
+                                root.action("default-apps");
+                            }
+                        }
+                    }
+
+                    SectionHeader {
+                        text: "Privacy";
+                        top: 16px;
+                    }
+
+                    SettingsCard {
+                        title: "Remember recent files";
+                        subtitle: "Keep a list of recently opened images on this PC";
+                        ToggleSwitch {
+                            checked <=> root.remember-recent;
+                            toggled(v) => {
+                                root.setting-toggled("remember-recent", v);
+                            }
+                        }
+                    }
+
+                    SettingsCard {
+                        title: "Clear recent files";
+                        subtitle: "Remove the list of recently opened images";
+                        StdButton {
+                            horizontal-stretch: 0;
+                            text: "Clear";
+                            clicked => {
+                                root.action("clear-recent");
+                            }
+                        }
+                    }
+
+                    SettingsCard {
+                        title: "Clear logs and cache";
+                        subtitle: "Delete PViewer's log files and cached data";
+                        StdButton {
+                            horizontal-stretch: 0;
+                            text: "Clear";
+                            clicked => {
+                                root.action("clear-logs-cache");
+                            }
+                        }
+                    }
+
+                    SectionHeader {
+                        text: "About this app";
+                        top: 20px;
+                        bottom: 8px;
+                    }
+
+                    HorizontalLayout {
+                        padding-top: 4px;
+                        padding-bottom: 8px;
+                        spacing: 14px;
+                        alignment: start;
+                        cross-axis-alignment: center;
+                        Image {
+                            source: @image-url("../../assets/icons/LogoPViewer.png");
+                            width: 48px;
+                            height: 48px;
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: "PViewer 1.0.0 (64-bit)";
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: Theme.foreground;
+                            }
+
+                            Text {
+                                text: "Fast native image viewer built with Rust & Slint";
+                                font-size: 12px;
+                                color: Theme.tip-foreground;
+                            }
+
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 0px;
+                                Text {
+                                    text: "© 2026 pamgarfield • ";
+                                    font-size: 12px;
+                                    color: Theme.tip-foreground;
+                                }
+
+                                Rectangle {
+                                    width: gh-label.preferred-width;
+                                    height: gh-label.preferred-height;
+                                    gh-label := Text {
+                                        text: "github.com/pamgarfield";
+                                        font-size: 12px;
+                                        color: gh-touch.has-hover ? Theme.foreground : Theme.tip-foreground;
+                                    }
+
+                                    gh-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.action("open-github");
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: "Licensed under the GNU GPL v3; provided without warranty.";
+                                font-size: 12px;
+                                color: Theme.tip-foreground;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Light-dismiss layer and drop-down of the theme ComboBox. The selected item sits over the box.
+    if root.combo-open: TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.combo-open = false;
+            }
+        }
+    }
+    if root.combo-open: ComboDropDown {
+        items: root.theme-items;
+        current-index: root.theme-index;
+        keyboard-index: root.combo-keyboard-index;
+        x: combo.absolute-position.x - root.absolute-position.x - 5px;
+        y: combo.absolute-position.y - root.absolute-position.y - 1phx - 2px - 2px - root.theme-index * 36px;
+        width: combo.width + 10px;
+        selected(i) => {
+            root.combo-open = false;
+            if (i != root.theme-index) {
+                root.theme-index = i;
+                root.theme-selected(i);
+            }
+        }
+    }
+}

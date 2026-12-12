@@ -1,0 +1,689 @@
+// PViewer controls with WinUI 3 metrics (docs/ui-reference.md). Only the look of the stock
+// WinUI controls the legacy app used is reproduced, not their full behaviour.
+
+import { Theme, Fonts } from "theme.slint";
+
+// A Segoe MDL2 Assets / Segoe Fluent Icons glyph (WinUI FontIcon).
+export component Glyph inherits Text {
+    font-family: Fonts.icons;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    color: Theme.foreground;
+}
+
+// WinUI keyboard focus visual: 2px outer + 1px inner stroke, `outset` outside the control
+// (FocusVisualMargin -3 for buttons, -7,0 for sliders). The root fills the parent.
+export component FocusRing inherits Rectangle {
+    in property <length> radius: Theme.control-radius;
+    in property <length> outset: 3px;
+    in property <length> outset-x: root.outset;
+    in property <length> outset-y: root.outset;
+    Rectangle {
+        x: -root.outset-x;
+        y: -root.outset-y;
+        width: root.width + 2 * root.outset-x;
+        height: root.height + 2 * root.outset-y;
+        border-width: 2px;
+        border-color: Theme.focus-outer;
+        border-radius: root.radius + root.outset-y;
+        Rectangle {
+            x: 2px;
+            y: 2px;
+            width: parent.width - 4px;
+            height: parent.height - 4px;
+            border-width: 1px;
+            border-color: Theme.focus-inner;
+            border-radius: max(0px, root.radius + root.outset-y - 2px);
+        }
+    }
+}
+
+// A label stacked in a vertical layout. Slint rounds a Text's layout height up to whole logical
+// pixels (14.4 -> 15 for 12px text); XAML stacks exact multiples of the 1.2 em line.
+export component StackText {
+    in property <string> text;
+    in property <length> font-size: 14px;
+    in property <int> font-weight: 400;
+    in property <brush> color: Theme.foreground;
+    in property <TextWrap> wrap: no-wrap;
+    property <length> line: 1.2 * root.font-size;
+    height: max(1, floor(label.preferred-height / root.line)) * root.line;
+    preferred-width: label.preferred-width;
+    label := Text {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        text: root.text;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        color: root.color;
+        wrap: root.wrap;
+    }
+}
+
+// The bottom edge of ControlElevationBorderBrush (ControlStrokeColorSecondary over the
+// ControlStrokeColorDefault border), drawn as a 1px line between the corners. Fills the parent.
+component ElevationEdge inherits Rectangle {
+    in property <length> radius: Theme.control-radius;
+    Rectangle {
+        x: root.radius;
+        y: root.height - 1phx;
+        width: root.width - 2 * root.radius;
+        height: 1phx;
+        background: Theme.dark ? #ffffff07 : #0000001c;
+    }
+}
+
+// Transparent toolbar button (Background="Transparent" BorderThickness="0" CornerRadius="4").
+// The root is the layout cell including the horizontal margin; the visible button is centred.
+export component ToolbarButton inherits Rectangle {
+    in property <string> glyph;
+    in property <length> glyph-size: 16px;
+    in property <brush> glyph-color: Theme.foreground;
+    in property <length> button-width: 40px;
+    in property <length> button-height: 36px;
+    in property <length> margin-x: 2px;
+    in property <bool> enabled: true;
+    // AutomationProperties.Name of the legacy button.
+    in property <string> name;
+    out property <bool> hovered: touch.has-hover;
+    // Right edge of the button itself (without its margin), which flyouts align to.
+    out property <length> visual-right: visual.x + visual.width;
+    callback clicked();
+    // WinUI layout rounding: the slot (button + margins), the margin offset and the button size
+    // are each rounded to whole device pixels.
+    width: round((root.button-width + 2 * root.margin-x) / 1phx) * 1phx;
+    min-height: root.button-height;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-action-default => {
+        root.clicked();
+    }
+    visual := Rectangle {
+        x: round(root.margin-x / 1phx) * 1phx;
+        y: round(((root.height - root.button-height) / 2) / 1phx) * 1phx;
+        width: round(root.button-width / 1phx) * 1phx;
+        height: round(root.button-height / 1phx) * 1phx;
+        border-radius: Theme.control-radius;
+        background: touch.pressed ? Theme.control-fill-pressed : touch.has-hover ? Theme.control-fill-hover : transparent;
+        touch := TouchArea {
+            enabled: root.enabled;
+            clicked => {
+                root.clicked();
+            }
+        }
+
+        Glyph {
+            text: root.glyph;
+            font-size: root.glyph-size;
+            color: root.glyph-color;
+        }
+    }
+}
+
+// 1 x 24 RectangularSeparatorStroke with horizontal margins.
+export component ToolbarSeparator inherits Rectangle {
+    in property <length> margin-left: 6px;
+    in property <length> margin-right: 6px;
+    width: round((root.margin-left + 1px + root.margin-right) / 1phx) * 1phx;
+    Rectangle {
+        x: round((root.margin-left) / 1phx) * 1phx;
+        y: (root.height - 24px) / 2;
+        width: 1phx;
+        height: 24px;
+        background: Theme.separator;
+    }
+}
+
+// The "Open" button: 34 high, padding 10,0,12,0, NewSnipButtonBorder, E838 in NewSnipIcon.
+export component OpenButton inherits Rectangle {
+    in property <bool> focus-visible;
+    callback clicked();
+    min-height: 34px;
+    width: visual.width;
+    // Layout rounding: 34 DIP is 43 px at 125 %, centred on a whole pixel.
+    visual := Rectangle {
+        y: round(((root.height - self.height) / 2) / 1phx) * 1phx;
+        height: round(34px / 1phx) * 1phx;
+        width: 1phx + 10px + 16px + 8px + label.preferred-width + 12px + 1phx;
+        border-radius: Theme.control-radius;
+        border-width: 1phx;
+        border-color: touch.pressed ? Theme.control-stroke : touch.has-hover ? Theme.control-stroke : Theme.new-snip-border;
+        background: touch.pressed ? Theme.control-fill-pressed : touch.has-hover ? Theme.control-fill-hover : transparent;
+        if touch.has-hover && !touch.pressed: ElevationEdge { }
+        Glyph {
+            x: 1phx + 10px;
+            width: 16px;
+            height: parent.height;
+            text: "\u{E838}";
+            font-size: 16px;
+            color: Theme.new-snip-icon;
+        }
+
+        label := Text {
+            x: 1phx + 10px + 16px + 8px;
+            height: parent.height;
+            text: "Open";
+            font-size: 14px;
+            color: Theme.foreground;
+            vertical-alignment: center;
+        }
+
+        if root.focus-visible: FocusRing { }
+        touch := TouchArea {
+            clicked => {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Caption buttons as WinAppSDK draws them: 46 x 32, 10px glyphs.
+export component CaptionButton inherits Rectangle {
+    in property <string> glyph;
+    in property <bool> is-close;
+    in property <bool> active: true;
+    callback clicked();
+    width: 46px;
+    height: 32px;
+    background: touch.pressed ? (root.is-close ? Theme.close-pressed : Theme.caption-pressed) : touch.has-hover ? (root.is-close ? Theme.close-hover : Theme.toolbar-hover) : transparent;
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+
+    Glyph {
+        text: root.glyph;
+        font-size: 10px;
+        color: root.is-close && (touch.has-hover || touch.pressed) ? #ffffff : root.active || touch.has-hover ? Theme.foreground : Theme.disabled-icon;
+    }
+}
+
+// Standard WinUI button (ControlFillColorDefault, elevation border, padding 11,5,11,6).
+export component StdButton inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    in property <length> glyph-size: 12px;
+    in property <length> font-size: 14px;
+    in property <bool> enabled: true;
+    in property <length> padding-x: 11px;
+    callback clicked();
+    // Padding, border and a 1.2 em line make 29.8 DIP; the reference screenshots show 38 px at
+    // 125 % (30.4 DIP) for every default-style button.
+    preferred-height: round(30.4px / 1phx) * 1phx;
+    preferred-width: root.glyph != "" ? 32px : label.preferred-width + 2 * root.padding-x + 2 * 1phx;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    border-radius: Theme.control-radius;
+    border-width: 1phx;
+    border-color: Theme.control-stroke;
+    background: !root.enabled ? Theme.control-fill-pressed : touch.pressed ? Theme.control-fill-pressed : touch.has-hover ? Theme.control-fill-hover : Theme.control-fill;
+    if !touch.pressed: ElevationEdge { }
+    if root.glyph != "": Glyph {
+        text: root.glyph;
+        font-size: root.glyph-size;
+        color: touch.pressed ? Theme.text-secondary : Theme.text-primary;
+    }
+    Rectangle {
+        visible: root.glyph == "";
+        x: root.padding-x + 1phx;
+        y: 5px + 1phx;
+        width: root.width - 2 * root.padding-x - 2 * 1phx;
+        height: root.height - 11px - 2 * 1phx;
+        clip: true;
+        label := Text {
+            // Centred, but start-aligned when it does not fit (XAML arrange), clipped at the padding.
+            x: max(0px, (parent.width - self.preferred-width) / 2);
+            width: self.preferred-width;
+            height: parent.height;
+            text: root.text;
+            font-size: root.font-size;
+            vertical-alignment: center;
+            color: !root.enabled ? Theme.text-disabled : touch.pressed ? Theme.text-secondary : Theme.text-primary;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// AccentButtonStyle (ContentDialog default button).
+export component AccentButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    preferred-height: 32px;
+    preferred-width: label.preferred-width + 22px + 2px;
+    border-radius: Theme.control-radius;
+    background: touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent;
+    Rectangle {
+        x: Theme.control-radius;
+        y: parent.height - 1phx;
+        width: parent.width - 2 * Theme.control-radius;
+        height: 1phx;
+        background: #00000024;
+    }
+
+    label := Text {
+        y: 5px;
+        height: root.height - 11px;
+        text: root.text;
+        font-size: 14px;
+        vertical-alignment: center;
+        color: touch.pressed ? Theme.text-on-accent.with-alpha(0.7) : Theme.text-on-accent;
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// WinUI ToggleSwitch: 40 x 20 track, 12px knob (14 on hover, 17 x 14 pressed), On/Off label,
+// MinWidth 154. Pre- and post-content margins of 10 make it 40 high (an 83px settings card at
+// 125 % in the reference screenshots).
+export component ToggleSwitch inherits Rectangle {
+    in-out property <bool> checked;
+    callback toggled(bool);
+    width: 154px;
+    height: 40px;
+    track := Rectangle {
+        x: 0;
+        y: (root.height - 20px) / 2;
+        width: 40px;
+        height: 20px;
+        border-radius: 10px;
+        background: root.checked ? (touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent) : (touch.pressed ? Theme.control-alt-fill-quarternary : touch.has-hover ? Theme.control-alt-fill-tertiary : Theme.control-alt-fill-secondary);
+        border-width: root.checked ? 0px : 1px;
+        border-color: Theme.control-strong-stroke;
+        knob := Rectangle {
+            width: touch.pressed ? 17px : touch.has-hover ? 14px : 12px;
+            height: touch.pressed || touch.has-hover ? 14px : 12px;
+            y: (parent.height - self.height) / 2;
+            x: root.checked ? parent.width - (self.width > 12px ? 3px : 4px) - self.width : (self.width > 12px ? 3px : 4px);
+            border-radius: self.height / 2;
+            background: root.checked ? Theme.text-on-accent : Theme.text-secondary;
+            animate x, width, height { duration: 100ms; }
+        }
+    }
+
+    Text {
+        x: 40px + 12px;
+        height: root.height;
+        text: root.checked ? "On" : "Off";
+        font-size: 14px;
+        color: Theme.text-primary;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+// WinUI horizontal Slider: 32 high, 4px track, 20px thumb with an accent dot.
+export component WinSlider inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in-out property <float> value: 0;
+    in property <bool> focus-visible;
+    callback changed(float);
+    height: 32px;
+    property <float> fraction: root.maximum > root.minimum ? clamp((root.value - root.minimum) / (root.maximum - root.minimum), 0, 1) : 0;
+    property <length> thumb-center: 10px + root.fraction * (root.width - 20px);
+    function set-from-x(x: length) {
+        if (root.width <= 20px) {
+            return;
+        }
+        let f = clamp((x - 10px) / (root.width - 20px), 0, 1);
+        let raw = root.minimum + f * (root.maximum - root.minimum);
+        let stepped = root.step > 0 ? root.minimum + round((raw - root.minimum) / root.step) * root.step : raw;
+        let v = clamp(stepped, root.minimum, root.maximum);
+        if (v != root.value) {
+            root.value = v;
+            root.changed(v);
+        }
+    }
+    Rectangle {
+        x: 0;
+        y: (root.height - 4px) / 2;
+        width: root.width;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.control-strong-fill;
+    }
+
+    Rectangle {
+        x: 0;
+        y: (root.height - 4px) / 2;
+        width: root.thumb-center;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+
+    Rectangle {
+        x: root.thumb-center - 10px;
+        y: (root.height - 20px) / 2;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: Theme.control-solid-fill;
+        border-width: 1px;
+        border-color: Theme.control-stroke;
+        Rectangle {
+            width: touch.pressed ? 8.5px : touch.has-hover ? 14px : 10.3px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: touch.pressed ? Theme.accent-pressed : touch.has-hover ? Theme.accent-hover : Theme.accent;
+            animate width { duration: 100ms; }
+        }
+    }
+
+    if root.focus-visible: FocusRing {
+        radius: Theme.control-radius;
+        outset-x: 7px;
+        outset-y: 0px;
+    }
+
+    // The thumb tooltip WinUI shows while the slider has keyboard focus or the thumb is dragged.
+    // Measured at 125 %: 28 high, its bottom 4.8 above the slider, centred on the thumb.
+    if root.focus-visible || touch.pressed: Rectangle {
+        // Padding 8 and a 1 DIP border around the text.
+        width: round((tip.preferred-width + 2 * 8px + 2px) / 1phx) * 1phx;
+        height: round(28px / 1phx) * 1phx;
+        x: round((root.thumb-center - self.width / 2) / 1phx) * 1phx;
+        y: -round(4.8px / 1phx) * 1phx - self.height;
+        background: Theme.tooltip-background;
+        border-width: 1px;
+        border-color: Theme.surface-stroke-flyout;
+        border-radius: Theme.control-radius;
+        drop-shadow-blur: 6px;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-color: #0000001f;
+        tip := Text {
+            x: round((1px + 8px) / 1phx) * 1phx;
+            y: round(3.2px / 1phx) * 1phx;
+            text: round(root.value);
+            // 15, as measured (digit pitch 10 px and digit height 13 px at 125 %).
+            font-size: 15px;
+            color: Theme.text-primary;
+        }
+    }
+
+    touch := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.set-from-x(self.mouse-x);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.set-from-x(self.mouse-x);
+            }
+        }
+    }
+}
+
+// Closed WinUI ComboBox (32 high, padding 12,5,0,7, chevron E70D 12px, margin-right 14).
+export component WinComboBox inherits Rectangle {
+    in property <string> current-text;
+    callback open-requested();
+    height: 32px;
+    border-radius: Theme.control-radius;
+    border-width: 1phx;
+    border-color: Theme.control-stroke;
+    background: touch.pressed ? Theme.control-fill-pressed : touch.has-hover ? Theme.control-fill-hover : Theme.control-fill;
+    ElevationEdge { }
+    Text {
+        x: 12px + 1phx;
+        y: 5px;
+        height: root.height - 12px;
+        width: root.width - 12px - 38px;
+        text: root.current-text;
+        font-size: 14px;
+        color: Theme.text-primary;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Glyph {
+        x: root.width - 14px - 12px;
+        width: 12px;
+        height: root.height;
+        text: "\u{E70D}";
+        font-size: 12px;
+        color: Theme.text-secondary;
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.open-requested();
+        }
+    }
+}
+
+// ComboBox drop-down list (acrylic fallback, radius 7, items 11,5,11,7 with a 3 x 16 accent pill).
+export component ComboDropDown inherits Rectangle {
+    in property <[string]> items;
+    in property <int> current-index;
+    in property <int> keyboard-index: -1;
+    callback selected(int);
+    property <length> item-height: 36px;
+    width: 200px;
+    height: root.items.length * root.item-height + 2 * 2px + 2 * 1phx;
+    border-radius: 7px;
+    background: Theme.acrylic-flyout;
+    border-width: 1phx;
+    border-color: Theme.surface-stroke-flyout;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000040;
+    for item[i] in root.items: Rectangle {
+        x: 5px;
+        y: 1phx + 2px + i * root.item-height + 2px;
+        width: root.width - 10px;
+        height: root.item-height - 4px;
+        border-radius: 3px;
+        background: item-touch.pressed ? Theme.subtle-pressed : (item-touch.has-hover || i == root.current-index || i == root.keyboard-index) ? Theme.subtle-hover : transparent;
+        if i == root.current-index: Rectangle {
+            x: 0;
+            y: (parent.height - 16px) / 2;
+            width: 3px;
+            height: 16px;
+            border-radius: 1.5px;
+            background: Theme.accent;
+        }
+        Text {
+            x: 11px;
+            y: 5px;
+            height: parent.height - 12px;
+            text: item;
+            font-size: 14px;
+            color: Theme.text-primary;
+            vertical-alignment: center;
+        }
+
+        item-touch := TouchArea {
+            clicked => {
+                root.selected(i);
+            }
+        }
+    }
+}
+
+// One MenuFlyoutItem: margin 4,2, padding 11,4,11,6 around a 16px icon column of 28 and the
+// label, accelerator right-aligned. WinUI rounds each item to whole pixels (30.8 DIP: 39 px at
+// 125 %). The keyboard focus visual covers the whole item, margin included, and does not fill it.
+export component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    in property <string> accelerator;
+    in property <bool> keyboard-focus;
+    callback activated();
+    height: round((2px + 4px + 1.2 * 14px + 6px + 2px) / 1phx) * 1phx;
+    preferred-width: 4px + 11px + 28px + label.preferred-width + (root.accelerator != "" ? 24px + accel.preferred-width : 0px) + 11px + 4px;
+    Rectangle {
+        x: round(4px / 1phx) * 1phx;
+        y: floor(2px / 1phx) * 1phx;
+        width: root.width - 2 * self.x;
+        height: root.height - 2 * self.y;
+        border-radius: Theme.control-radius;
+        background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
+        Glyph {
+            x: 11px;
+            width: 16px;
+            height: parent.height;
+            text: root.glyph;
+            font-size: 16px;
+            color: Theme.text-primary;
+        }
+
+        label := Text {
+            x: 11px + 28px;
+            y: 4px;
+            height: parent.height - 10px;
+            text: root.text;
+            font-size: 14px;
+            color: Theme.text-primary;
+            vertical-alignment: center;
+        }
+
+        accel := Text {
+            x: parent.width - 11px - self.preferred-width;
+            y: 4px;
+            height: parent.height - 10px;
+            text: root.accelerator;
+            font-size: 12px;
+            color: Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+
+    if root.keyboard-focus: FocusRing {
+        outset: 0px;
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.activated();
+        }
+    }
+}
+
+// MenuFlyoutSeparator: 1px DividerStrokeColorDefault, padding -4,1 (3 DIP, rounded per item).
+export component MenuSeparator inherits Rectangle {
+    height: round(3px / 1phx) * 1phx;
+    Rectangle {
+        y: round(1px / 1phx) * 1phx;
+        height: 1phx;
+        background: Theme.divider;
+    }
+}
+
+// Settings card: SettingsCardBackgroundBrush, 1px border, radius 4, MinHeight 64, padding 16,12
+// inside the border. WinUI draws the border 1 DIP wide (1.25 px at 125 %), unrounded.
+// The control in the trailing Auto column keeps its natural width.
+export component SettingsCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> glyph;
+    min-height: 64px;
+    background: Theme.card-background;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    border-radius: Theme.control-radius;
+    HorizontalLayout {
+        padding-left: 1px + 16px;
+        padding-right: 1px + 16px;
+        padding-top: 1px + 12px;
+        padding-bottom: 1px + 12px;
+        spacing: 0;
+        cross-axis-alignment: center;
+        HorizontalLayout {
+            spacing: 12px;
+            horizontal-stretch: 1;
+            cross-axis-alignment: center;
+            if root.glyph != "": Glyph {
+                text: root.glyph;
+                font-size: 16px;
+                width: 16px;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                StackText {
+                    text: root.title;
+                    font-size: 14px;
+                    color: Theme.foreground;
+                }
+
+                StackText {
+                    text: root.subtitle;
+                    font-size: 12px;
+                    color: Theme.tip-foreground;
+                }
+            }
+        }
+
+        @children
+    }
+}
+
+// TextBox (rename dialog): 32 high, padding 10,5,6,6, accent bottom line while focused.
+export component WinTextBox inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted();
+    height: 32px;
+    border-radius: Theme.control-radius;
+    background: input.has-focus ? Theme.control-fill-input-active : touch.has-hover ? Theme.control-fill-hover : Theme.control-fill;
+    border-width: 1phx;
+    border-color: Theme.control-stroke;
+    Rectangle {
+        x: Theme.control-radius / 2;
+        y: parent.height - self.height;
+        width: parent.width - Theme.control-radius;
+        height: input.has-focus ? 2px : 1phx;
+        background: input.has-focus ? Theme.accent : Theme.control-strong-stroke;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => {
+            input.focus();
+        }
+    }
+
+    input := TextInput {
+        x: 10px + 1phx;
+        y: 5px;
+        width: root.width - 16px - 2 * 1phx;
+        height: root.height - 11px;
+        font-size: 14px;
+        color: Theme.text-primary;
+        selection-background-color: Theme.accent;
+        selection-foreground-color: Theme.text-on-accent;
+        single-line: true;
+        vertical-alignment: center;
+        accepted => {
+            root.accepted();
+        }
+    }
+
+    public function focus-and-select() {
+        input.focus();
+        input.select-all();
+    }
+}

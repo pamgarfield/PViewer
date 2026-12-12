@@ -1,0 +1,86 @@
+// Colours and metrics of the legacy WinUI 3 app.
+//
+// App.xaml writes colours as #AARRGGBB; Slint literals are #RRGGBBAA, so #28FFFFFF there is
+// #ffffff28 here. The first block is App.xaml's two theme dictionaries; the second block is the
+// WinUI 3 Common theme resources the stock controls (ToggleSwitch, Slider, ComboBox, Button,
+// MenuFlyout, ContentDialog) draw with. Everything is set from Rust through `dark` and the accent.
+
+export global Theme {
+    in property <bool> dark: true;
+
+    // Windows accent palette (UISettings / registry AccentPalette): dark theme uses Light2,
+    // light theme Dark1, exactly like AccentFillColorDefault.
+    in property <color> accent-light2: #80c6ff;
+    in property <color> accent-dark1: #005599;
+    out property <color> accent: dark ? accent-light2 : accent-dark1;
+    out property <color> accent-hover: dark ? accent-light2.with-alpha(0.9) : accent-dark1.with-alpha(0.9);
+    out property <color> accent-pressed: dark ? accent-light2.with-alpha(0.8) : accent-dark1.with-alpha(0.8);
+
+    // DWM window border (ColorizationColor while the accent is shown on borders and the window is active).
+    in property <color> window-border-active: #233d52;
+    in property <color> window-border-inactive: dark ? #3d3d3d : #aaaaaa;
+
+    // ---- App.xaml (Snipping Tool Styles.xbf) ----
+    out property <color> app-background: dark ? #202020 : #f3f3f3;
+    out property <color> canvas-background: dark ? #282828 : #f9f9f9;
+    out property <color> foreground: dark ? #ffffff : #000000;          // TitleBarForegroundBaseHighBrush
+    out property <color> tip-foreground: dark ? #b9b9b9 : #464646;      // LandingPageTipForegroundBrush
+    out property <color> new-snip-border: dark ? #343434 : #e6e6e6;     // NewSnipButtonBorder
+    out property <color> new-snip-icon: dark ? #4cc2ff : #005a9e;       // NewSnipIcon
+    out property <color> separator: dark ? #ffffff28 : #0000001f;       // RectangularSeparatorStroke
+    out property <color> card-background: dark ? #2b2b2b : #ffffff;     // SettingsCardBackgroundBrush
+    out property <color> card-border: dark ? #1d1d1d : #e5e5e5;         // SettingsCardBorderBrush
+    out property <color> toolbar-hover: dark ? #ffffff18 : #00000012;   // ToolbarHoverBrush (caption buttons)
+    out property <color> flyout-surface: dark ? #2c2c2c : #fcfcfc;      // FlyoutSurfaceBrush
+    out property <color> flyout-border: dark ? #454545 : #d6d6d6;       // FlyoutBorderBrush
+    out property <color> disabled-icon: dark ? #ffffff5d : #0000005d;   // DisabledIconBrush
+
+    // ---- WinUI 3 Common theme resources ----
+    out property <color> text-primary: dark ? #ffffff : #000000e4;          // TextFillColorPrimary
+    out property <color> text-secondary: dark ? #ffffffc5 : #0000009e;      // TextFillColorSecondary
+    out property <color> text-disabled: dark ? #ffffff5d : #0000005c;       // TextFillColorDisabled
+    out property <color> text-on-accent: dark ? #000000 : #ffffff;          // TextOnAccentFillColorPrimary
+    out property <color> control-fill: dark ? #ffffff0f : #ffffffb3;        // ControlFillColorDefault
+    out property <color> control-fill-hover: dark ? #ffffff15 : #f9f9f980;  // ControlFillColorSecondary
+    out property <color> control-fill-pressed: dark ? #ffffff08 : #f9f9f94d; // ControlFillColorTertiary
+    out property <color> control-fill-input-active: dark ? #1e1e1eb3 : #ffffff; // ControlFillColorInputActive
+    out property <color> control-stroke: dark ? #ffffff12 : #0000000f;      // ControlStrokeColorDefault
+    out property <color> control-stroke-secondary: dark ? #ffffff18 : #00000029; // ControlStrokeColorSecondary
+    out property <color> control-strong-stroke: dark ? #ffffff8b : #00000072; // ControlStrongStrokeColorDefault
+    out property <color> control-strong-fill: dark ? #ffffff8b : #00000072; // ControlStrongFillColorDefault
+    out property <color> control-alt-fill-secondary: dark ? #00000019 : #00000006; // ControlAltFillColorSecondary
+    out property <color> control-alt-fill-tertiary: dark ? #ffffff0b : #0000000f;  // ControlAltFillColorTertiary
+    out property <color> control-alt-fill-quarternary: dark ? #ffffff12 : #00000018; // ControlAltFillColorQuarternary
+    out property <color> control-solid-fill: dark ? #454545 : #ffffff;      // ControlSolidFillColorDefault
+    out property <color> subtle-hover: dark ? #ffffff0f : #00000009;        // SubtleFillColorSecondary
+    out property <color> subtle-pressed: dark ? #ffffff0a : #00000006;      // SubtleFillColorTertiary
+    out property <color> divider: dark ? #ffffff15 : #0000000f;             // DividerStrokeColorDefault
+    out property <color> surface-stroke-flyout: dark ? #00000033 : #0000000f; // SurfaceStrokeColorFlyout
+    out property <color> surface-stroke: dark ? #75757566 : #75757566;      // SurfaceStrokeColorDefault
+    out property <color> focus-outer: dark ? #ffffff : #000000e4;           // FocusStrokeColorOuter
+    out property <color> focus-inner: dark ? #000000b3 : #ffffffb3;         // FocusStrokeColorInner
+    out property <color> smoke: #0000004d;                                  // SmokeFillColorDefault
+    // Acrylic surfaces fall back to their solid colour (see docs/architecture.md).
+    out property <color> acrylic-flyout: dark ? #2c2c2c : #f9f9f9;
+    // ToolTipBackground (acrylic) as measured over the zoom flyout.
+    out property <color> tooltip-background: dark ? #2e2e2e : #f9f9f9;
+    out property <color> flyout-shadow: dark ? #00000033 : #0000001c;
+    out property <color> dialog-background: dark ? #202020 : #f3f3f3;       // SolidBackgroundFillColorBase
+    out property <color> dialog-top: dark ? #ffffff0d : #ffffff;            // ContentDialogTopOverlay (LayerFillColorAlt)
+    out property <color> caption-pressed: dark ? #ffffff0b : #00000009;
+    out property <color> close-hover: #c42b1c;
+    out property <color> close-pressed: #c42b1ce6;
+    out property <color> histogram-background: #00000014;
+    out property <color> histogram-fill: #4cc2ff8c;
+    out property <color> histogram-stroke: #4cc2ffdc;
+
+    out property <length> control-radius: 4px;   // ControlCornerRadius
+    out property <length> overlay-radius: 8px;   // OverlayCornerRadius
+}
+
+export global Fonts {
+    // Set from Rust: Segoe UI Variable Text / Segoe Fluent Icons where installed (Windows 11),
+    // Segoe UI / Segoe MDL2 Assets otherwise, as WinUI 3 resolves them.
+    in property <string> ui: "Segoe UI";
+    in property <string> icons: "Segoe MDL2 Assets";
+}
