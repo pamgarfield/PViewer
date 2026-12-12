@@ -39,6 +39,9 @@ type FnImageRelease = unsafe extern "C" fn(*const c_void);
 type FnGetPlane = unsafe extern "C" fn(*const c_void, c_int, *mut c_int) -> *const u8;
 type FnImageDim = unsafe extern "C" fn(*const c_void, c_int) -> c_int;
 type FnVersion = unsafe extern "C" fn() -> *const c_char;
+type FnThumbCount = unsafe extern "C" fn(*const c_void) -> c_int;
+type FnThumbIds = unsafe extern "C" fn(*const c_void, *mut u32, c_int) -> c_int;
+type FnGetThumb = unsafe extern "C" fn(*const c_void, u32, *mut *mut c_void) -> HeifError;
 
 struct LibHeif {
     _lib: Library,
@@ -168,6 +171,7 @@ struct Guard<'a> {
     heif: &'a LibHeif,
     ctx: *mut c_void,
     handle: *mut c_void,
+    thumb_handle: *mut c_void,
     image: *mut c_void,
 }
 
@@ -178,6 +182,9 @@ impl Drop for Guard<'_> {
             if !self.image.is_null() {
                 (self.heif.image_release)(self.image);
             }
+            if !self.thumb_handle.is_null() {
+                (self.heif.handle_release)(self.thumb_handle);
+            }
             if !self.handle.is_null() {
                 (self.heif.handle_release)(self.handle);
             }
@@ -185,6 +192,43 @@ impl Drop for Guard<'_> {
                 (self.heif.context_free)(self.ctx);
             }
         }
+    }
+}
+
+/// Picks an embedded HEIF thumbnail handle when a small preview/filmstrip thumbnail (`<= 256 px`)
+/// is requested and an embedded thumbnail is at least as large as the target box, avoiding a full
+/// 35+ MB decode.
+unsafe fn try_embedded_thumbnail(heif: &LibHeif, primary: *mut c_void, max_size: Option<(u32, u32)>) -> *mut c_void {
+    let Some((mw, mh)) = max_size else { return std::ptr::null_mut() };
+    if mw.max(mh) > 256 {
+        return std::ptr::null_mut();
+    }
+    unsafe {
+        let (Some(count_fn), Some(ids_fn), Some(get_fn)) = (
+            heif.lib_symbol::<FnThumbCount>(b"heif_image_handle_get_number_of_thumbnails\0"),
+            heif.lib_symbol::<FnThumbIds>(b"heif_image_handle_get_list_of_thumbnail_IDs\0"),
+            heif.lib_symbol::<FnGetThumb>(b"heif_image_handle_get_thumbnail\0"),
+        ) else {
+            return std::ptr::null_mut();
+        };
+        let count = count_fn(primary);
+        if count <= 0 {
+            return std::ptr::null_mut();
+        }
+        let mut ids = vec![0u32; count.min(8) as usize];
+        let got = ids_fn(primary, ids.as_mut_ptr(), ids.len() as c_int);
+        for &id in ids.iter().take(got.max(0) as usize) {
+            let mut th: *mut c_void = std::ptr::null_mut();
+            if get_fn(primary, id, &mut th).code == 0 && !th.is_null() {
+                let tw = u32::try_from((heif.handle_width)(th)).unwrap_or(0);
+                let th_h = u32::try_from((heif.handle_height)(th)).unwrap_or(0);
+                if tw >= mw.min(64) && th_h >= mh.min(64) {
+                    return th;
+                }
+                (heif.handle_release)(th);
+            }
+        }
+        std::ptr::null_mut()
     }
 }
 
@@ -198,19 +242,28 @@ pub(crate) fn decode(ctx: &Ctx, data: &[u8]) -> Result<Decoded, DecodeError> {
     // SAFETY: all calls follow libheif's documented ownership rules; `data` outlives the
     // context because the context is freed by `guard` before this function returns.
     unsafe {
-        let mut guard = Guard { heif, ctx: (heif.context_alloc)(), handle: std::ptr::null_mut(), image: std::ptr::null_mut() };
+        let mut guard = Guard {
+            heif,
+            ctx: (heif.context_alloc)(),
+            handle: std::ptr::null_mut(),
+            thumb_handle: std::ptr::null_mut(),
+            image: std::ptr::null_mut(),
+        };
         if guard.ctx.is_null() {
             return Err(DecodeError::Corrupt("libheif could not allocate a context.".into()));
         }
         check((heif.read_from_memory)(guard.ctx, data.as_ptr().cast(), data.len(), std::ptr::null()))?;
         check((heif.primary_handle)(guard.ctx, &mut guard.handle))?;
-        let width = u32::try_from((heif.handle_width)(guard.handle)).unwrap_or(0);
-        let height = u32::try_from((heif.handle_height)(guard.handle)).unwrap_or(0);
-        check_dimensions(width, height)?;
+        let full_width = u32::try_from((heif.handle_width)(guard.handle)).unwrap_or(0);
+        let full_height = u32::try_from((heif.handle_height)(guard.handle)).unwrap_or(0);
+        check_dimensions(full_width, full_height)?;
         let bits = (heif.handle_luma_bits)(guard.handle);
         ctx.check_cancel()?;
 
-        check((heif.decode_image)(guard.handle, &mut guard.image, HEIF_COLORSPACE_RGB, HEIF_CHROMA_INTERLEAVED_RGBA, std::ptr::null()))?;
+        guard.thumb_handle = try_embedded_thumbnail(heif, guard.handle, ctx.max_size);
+        let decode_handle = if !guard.thumb_handle.is_null() { guard.thumb_handle } else { guard.handle };
+
+        check((heif.decode_image)(decode_handle, &mut guard.image, HEIF_COLORSPACE_RGB, HEIF_CHROMA_INTERLEAVED_RGBA, std::ptr::null()))?;
         ctx.check_cancel()?;
         let w = usize::try_from((heif.image_width)(guard.image, HEIF_CHANNEL_INTERLEAVED)).unwrap_or(0);
         let h = usize::try_from((heif.image_height)(guard.image, HEIF_CHANNEL_INTERLEAVED)).unwrap_or(0);
@@ -224,10 +277,11 @@ pub(crate) fn decode(ctx: &Ctx, data: &[u8]) -> Result<Decoded, DecodeError> {
         for row in 0..h {
             rgba.extend_from_slice(std::slice::from_raw_parts(plane.add(row * stride), w * 4));
         }
+        let used_thumb = !guard.thumb_handle.is_null();
         drop(guard);
         let img = RgbaImage::from_raw(w as u32, h as u32, rgba).ok_or_else(|| DecodeError::Corrupt("Bad HEIF buffer.".into()))?;
         // libheif applies the irot/imir transforms, so the decoded size is the display size.
-        let (width, height) = img.dimensions();
+        let (width, height) = if used_thumb { (full_width, full_height) } else { img.dimensions() };
         let frame = finish_frame(ctx, img, 1, false);
         Ok(Decoded::single(frame, width, height, if bits > 8 { 64 } else { 32 }, (96.0, 96.0)))
     }

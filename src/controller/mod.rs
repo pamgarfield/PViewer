@@ -281,6 +281,33 @@ fn pixel_buffer(img: &::image::RgbaImage) -> SharedPixelBuffer<Rgba8Pixel> {
     SharedPixelBuffer::clone_from_slice(img.as_raw(), img.width(), img.height())
 }
 
+/// Builds a Slint `Image` downscaled to `fit_box` when `img` is larger, avoiding keeping a
+/// full-resolution `SharedPixelBuffer` (35+ MB) in Slint while displaying at Fit.
+/// Returns `(slint_image, display_max_edge)` along with the scaled `RgbaImage` when resized.
+pub(super) fn display_image_for_box(img: &::image::RgbaImage, fit_box: Option<(u32, u32)>) -> (Image, u32, Option<::image::RgbaImage>) {
+    let (sw, sh) = img.dimensions();
+    if let Some((mw, mh)) = fit_box {
+        let mw = mw.max(1);
+        let mh = mh.max(1);
+        if sw > mw || sh > mh {
+            let scale = (mw as f64 / sw as f64).min(mh as f64 / sh as f64);
+            let dw = ((sw as f64 * scale).round() as u32).clamp(1, mw);
+            let dh = ((sh as f64 * scale).round() as u32).clamp(1, mh);
+            let scaled = pviewer::image::processor::resize_rgba(
+                img,
+                dw,
+                dh,
+                false,
+                pviewer::image::processor::ResampleFilterMode::Bicubic,
+            );
+            let edge = scaled.width().max(scaled.height());
+            let slint_img = Image::from_rgba8(pixel_buffer(&scaled));
+            return (slint_img, edge, Some(scaled));
+        }
+    }
+    (Image::from_rgba8(pixel_buffer(img)), sw.max(sh), None)
+}
+
 fn has_extension(path: &Path, list: &[&str]) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| list.iter().any(|x| x.eq_ignore_ascii_case(e)))
 }
@@ -335,6 +362,8 @@ struct Shown {
     frames: Vec<Option<Image>>,
     jpeg: Option<JpegMcuInfo>,
     full_res_requested: bool,
+    /// Longest edge (px) of the `SharedPixelBuffer` currently held by Slint for `frame`.
+    display_max_edge: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -704,7 +733,15 @@ impl Controller {
             st.view.reset(fit, (img.width, img.height), viewport);
             st.pan = None;
             let is_preview = img.is_preview;
-            st.shown = Some(Shown { image: img, frame, frames, jpeg: delivered.jpeg, full_res_requested: false });
+            let display_max_edge = img.frame_max_edge();
+            st.shown = Some(Shown {
+                image: img,
+                frame,
+                frames,
+                jpeg: delivered.jpeg,
+                full_res_requested: false,
+                display_max_edge,
+            });
             if let Some(p) = st.pending.as_mut() {
                 p.shown = true;
                 p.preview = is_preview;
@@ -770,11 +807,13 @@ impl Controller {
                 return;
             }
             let frame = shown.frame.min(img.frames.len() - 1);
+            let display_max_edge = img.frames[frame].image.width().max(img.frames[frame].image.height());
             let image = Image::from_rgba8(pixel_buffer(&img.frames[frame].image));
             shown.frames = vec![None; img.frames.len()];
             shown.frames[frame] = Some(image.clone());
             shown.frame = frame;
             shown.image = img;
+            shown.display_max_edge = display_max_edge;
             image
         };
         self.ui().set_image(image);
@@ -837,27 +876,78 @@ impl Controller {
         let ui = self.ui();
         let viewport = self.viewport();
         let scale = (ui.window().scale_factor() as f64).max(0.1);
+        let box_px = self.decode_box();
+        let box_max = box_px.0.max(box_px.1);
         let logical = |px: f64| (px / scale) as f32;
         let mut upgrade = None;
+        let mut swap_slint_image: Option<Image> = None;
         let geometry = {
             let mut guard = self.state.borrow_mut();
             let st = &mut *guard;
             let generation = st.generation;
             let Some(shown) = st.shown.as_mut() else { return };
             let dims = (shown.image.width, shown.image.height);
+            let max_dim = dims.0.max(dims.1);
             st.view.clamp(dims, viewport);
             let (x, y, w, h) = st.view.image_rect_px(dims, viewport, scale);
             let zoom = st.view.zoom;
-            if explicit
-                && shown.image.is_preview
-                && !shown.full_res_requested
-                && view::needs_full_resolution(dims.0.max(dims.1), shown.image.frame_max_edge(), zoom, scale)
+            let drawn_max = (max_dim as f64 * zoom * scale).round() as u32;
+
+            if explicit && view::needs_full_resolution(max_dim, shown.display_max_edge, zoom, scale) {
+                // First try upgrading directly from full-res RGBA already in memory (edited or decoded).
+                let in_mem_full = self
+                    .processor
+                    .borrow()
+                    .current_rgba()
+                    .or_else(|| (!shown.image.is_preview).then(|| shown.image.frames.get(shown.frame).map(|f| f.image.clone())).flatten());
+                if let Some(full_rgba) = in_mem_full {
+                    let (slint_img, edge, _) = display_image_for_box(&full_rgba, None);
+                    if let Some(slot) = shown.frames.get_mut(shown.frame) {
+                        *slot = Some(slint_img.clone());
+                    }
+                    shown.display_max_edge = edge;
+                    swap_slint_image = Some(slint_img);
+                } else if shown.image.is_preview && !shown.full_res_requested {
+                    shown.full_res_requested = true;
+                    upgrade = Some(LoadRequest { path: shown.image.path.clone(), generation, kind: LoadKind::FullResolution, max_size: None });
+                }
+            } else if (st.view.fit || drawn_max <= box_max.saturating_add(box_max / 20))
+                && shown.display_max_edge > box_max.saturating_add(box_max / 4)
             {
-                shown.full_res_requested = true;
-                upgrade = Some(LoadRequest { path: shown.image.path.clone(), generation, kind: LoadKind::FullResolution, max_size: None });
+                // Zoomed back out to Fit/viewport size: release oversized full-res Slint buffer (and
+                // unedited single-frame full-res RGBA) to reclaim 30+ MB immediately.
+                let source_rgba = self
+                    .processor
+                    .borrow()
+                    .current_rgba()
+                    .or_else(|| shown.image.frames.get(shown.frame).map(|f| f.image.clone()));
+                if let Some(src) = source_rgba {
+                    let (slint_img, edge, scaled_rgba) = display_image_for_box(&src, Some(box_px));
+                    if let Some(slot) = shown.frames.get_mut(shown.frame) {
+                        *slot = Some(slint_img.clone());
+                    }
+                    shown.display_max_edge = edge;
+                    swap_slint_image = Some(slint_img);
+
+                    if !self.processor.borrow().is_modified()
+                        && !shown.image.is_preview
+                        && shown.image.frames.len() == 1
+                        && let Some(preview_rgba) = scaled_rgba
+                    {
+                        self.processor.borrow_mut().clear();
+                        let mut down = (*shown.image).clone();
+                        down.is_preview = true;
+                        down.frames = vec![pviewer::image::decoder::Frame { image: Arc::new(preview_rgba), delay_ms: 0 }];
+                        shown.image = Arc::new(down);
+                        shown.full_res_requested = false;
+                    }
+                }
             }
             (logical(x), logical(y), logical(w), logical(h), view::zoom_text(zoom))
         };
+        if let Some(img) = swap_slint_image {
+            ui.set_image(img);
+        }
         ui.set_image_x(geometry.0);
         ui.set_image_y(geometry.1);
         ui.set_image_w(geometry.2);

@@ -237,6 +237,10 @@ struct JobOutput {
     from_cache: bool,
 }
 
+/// Full-resolution decodes larger than this are not pinned in the persistent LRU cache;
+/// the cache is dedicated to viewport-sized previews for instant folder stepping.
+const MAX_CACHEABLE_FULL_RES_BYTES: usize = 8 * 1024 * 1024;
+
 /// Decodes the image (or takes it from the cache) and caches it. `None` when the job was
 /// cancelled before it started.
 fn run_job(shared: &Shared, job: &Job) -> Option<JobOutput> {
@@ -254,7 +258,9 @@ fn run_job(shared: &Shared, job: &Job) -> Option<JobOutput> {
             decode_file(&job.path, &opts).map(Arc::new)
         }
     };
-    if let (Ok(img), Some(k), false) = (&outcome, key, from_cache) {
+    if let (Ok(img), Some(k), false) = (&outcome, key, from_cache)
+        && (job.max_size.is_some() || img.byte_size() <= MAX_CACHEABLE_FULL_RES_BYTES)
+    {
         lock(&shared.cache).insert(k, img.clone());
     }
     Some(JobOutput { outcome, elapsed: start.elapsed(), from_cache })

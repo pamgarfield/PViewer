@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ::image::RgbaImage;
-use slint::{ComponentHandle, Image};
+use slint::ComponentHandle;
 
 use pviewer::app::keymap::Arrow;
 use pviewer::app::view;
@@ -17,7 +17,7 @@ use pviewer::image::lossless_jpeg;
 use pviewer::image::processor::{ImageProcessor, ResampleFilterMode};
 use pviewer::platform::windows as win;
 
-use super::{Controller, pixel_buffer, with_controller};
+use super::{Controller, with_controller};
 
 #[derive(Clone, Debug)]
 pub(super) struct CropDrag {
@@ -90,7 +90,7 @@ impl Controller {
         if is_preview {
             proc.load_path(&path).map_err(|e| e.to_string())?;
         } else if let Some(rgba) = frame_rgba {
-            proc.load_rgba((*rgba).clone(), Some(path));
+            proc.load_rgba_arc(rgba, Some(path));
         } else {
             proc.load_path(&path).map_err(|e| e.to_string())?;
         }
@@ -101,10 +101,11 @@ impl Controller {
     pub(super) fn apply_edited_image(&self, rgba: Arc<RgbaImage>, status_note: Option<&str>) {
         self.stop_animation();
         let (w, h) = rgba.dimensions();
-        let slint_img = Image::from_rgba8(pixel_buffer(&rgba));
+        let fit = self.store.borrow().current.default_zoom == pviewer::config::DefaultZoom::FitToWindow;
+        let fit_box = fit.then(|| self.decode_box());
+        let (slint_img, display_max_edge, _) = super::display_image_for_box(&rgba, fit_box);
         let jpeg_info = self.processor.borrow().mcu_info().cloned();
 
-        let fit = self.store.borrow().current.default_zoom == pviewer::config::DefaultZoom::FitToWindow;
         let viewport = self.viewport();
         {
             let mut st = self.state.borrow_mut();
@@ -119,6 +120,7 @@ impl Controller {
                 shown.frames = vec![Some(slint_img.clone())];
                 shown.jpeg = jpeg_info;
                 shown.full_res_requested = true;
+                shown.display_max_edge = display_max_edge;
                 st.view.reset(fit, (w, h), viewport);
                 st.pan = None;
             }
@@ -241,15 +243,26 @@ impl Controller {
     }
 
     pub(super) fn enter_crop_mode(&self) {
-        let Some((iw, ih, path)) = self.state.borrow().shown.as_ref().map(|s| (s.image.width, s.image.height, s.image.path.clone())) else {
+        let Some((iw, ih, path, shown_jpeg)) = self
+            .state
+            .borrow()
+            .shown
+            .as_ref()
+            .map(|s| (s.image.width, s.image.height, s.image.path.clone(), s.jpeg.is_some()))
+        else {
             return;
         };
         if iw == 0 || ih == 0 {
             return;
         }
-        let _ = self.ensure_processor_loaded();
-        let lossless_avail = self.processor.borrow().is_lossless_jpeg_capable()
-            || (!self.processor.borrow().is_modified() && isobmff_crop::is_isobmff_extension(&path));
+        // Avoid decoding a 35+ MB full-res buffer just to show the crop overlay; compute lossless
+        // capability from existing metadata and load `ImageProcessor` lazily on Apply / Save Lossless.
+        let (jpeg_lossless, is_modified) = {
+            let proc = self.processor.borrow();
+            let jpeg = if proc.is_loaded() { proc.is_lossless_jpeg_capable() } else { shown_jpeg };
+            (jpeg, proc.is_modified())
+        };
+        let lossless_avail = jpeg_lossless || (!is_modified && isobmff_crop::is_isobmff_extension(&path));
 
         // Start with centered 80% selection (matches legacy UX).
         let margin_x = (iw as f64 * 0.1).floor();
@@ -263,7 +276,7 @@ impl Controller {
             c.rect = (margin_x, margin_y, cw, ch);
             c.aspect = None;
             c.aspect_index = 0;
-            c.mcu_snap = self.processor.borrow().is_lossless_jpeg_capable();
+            c.mcu_snap = jpeg_lossless;
             c.drag = None;
         }
         let ui = self.ui();
@@ -299,8 +312,14 @@ impl Controller {
         }
 
         let (mut rx, mut ry, mut rw, mut rh) = c.rect;
+        let mcu_info = self
+            .processor
+            .borrow()
+            .mcu_info()
+            .cloned()
+            .or_else(|| self.state.borrow().shown.as_ref().and_then(|s| s.jpeg.clone()));
         if c.mcu_snap
-            && let Some(info) = self.processor.borrow().mcu_info() {
+            && let Some(ref info) = mcu_info {
                 let (sx, sy, sw, sh) = lossless_jpeg::snap_crop_rect_to_mcu(
                     rx.round().max(0.0) as u32,
                     ry.round().max(0.0) as u32,
@@ -333,7 +352,7 @@ impl Controller {
         ui.set_crop_mcu_snap(c.mcu_snap);
 
         let info_text = if c.mcu_snap {
-            if let Some(info) = self.processor.borrow().mcu_info() {
+            if let Some(ref info) = mcu_info {
                 format!("{}×{} • MCU {}×{}", rw.round() as u32, rh.round() as u32, info.mcu_width, info.mcu_height)
             } else {
                 format!("{}×{}", rw.round() as u32, rh.round() as u32)

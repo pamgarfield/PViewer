@@ -12,8 +12,8 @@ use std::time::SystemTime;
 
 use super::decoder::DecodedImage;
 
-/// Room for about ten viewport-sized previews; keeps the app well under the legacy RAM use.
-pub const DEFAULT_CACHE_BYTES: usize = 64 * 1024 * 1024;
+/// Room for ~10–15 viewport-sized previews while keeping steady RAM lean.
+pub const DEFAULT_CACHE_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
 pub struct CacheKey {

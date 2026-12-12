@@ -7,7 +7,7 @@
 //!   BMP, TIFF, GIF, ICO, TGA, QOI, PNM).
 
 use std::fs::File;
-use std::io::BufWriter;
+use std::io::{BufWriter, Cursor};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -21,8 +21,11 @@ use crate::image::jpeg_info::{self, JpegMcuInfo};
 use crate::image::lossless_jpeg::{self, LosslessCropResult, LosslessTransform};
 
 const MAX_HISTORY: usize = 20;
-/// Maximum RAM kept across the undo stack (256 MiB); at least one undo step is always retained.
-const MAX_HISTORY_BYTES: usize = 256 * 1024 * 1024;
+/// Maximum RAM kept across the undo + redo stacks (96 MiB); at least one undo step is always retained.
+/// Reversible geometric edits (rotate/flip) store 0 pixel bytes, and destructive snapshots are QOI-compressed.
+const MAX_HISTORY_BYTES: usize = 96 * 1024 * 1024;
+/// Images smaller than this threshold stay uncompressed in undo snapshots to skip QOI overhead.
+const QOI_COMPRESS_THRESHOLD_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResampleFilterMode {
@@ -67,16 +70,100 @@ pub enum ProcessError {
 }
 
 #[derive(Clone)]
-struct HistoryEntry {
-    rgba: Arc<RgbaImage>,
-    jpeg_bytes: Option<Arc<Vec<u8>>>,
-    mcu_info: Option<JpegMcuInfo>,
-    last_lossless: Option<LosslessCropResult>,
+enum SnapshotPixels {
+    Raw(Arc<RgbaImage>),
+    Qoi(Vec<u8>),
+}
+
+impl SnapshotPixels {
+    fn from_rgba(rgba: &Arc<RgbaImage>) -> Self {
+        if rgba.as_raw().len() < QOI_COMPRESS_THRESHOLD_BYTES {
+            return Self::Raw(rgba.clone());
+        }
+        let mut buf = Vec::with_capacity(rgba.as_raw().len() / 3);
+        if rgba.write_to(&mut Cursor::new(&mut buf), ImageFormat::Qoi).is_ok() && buf.len() < rgba.as_raw().len() {
+            Self::Qoi(buf)
+        } else {
+            Self::Raw(rgba.clone())
+        }
+    }
+
+    fn to_rgba(&self) -> Option<Arc<RgbaImage>> {
+        match self {
+            Self::Raw(img) => Some(img.clone()),
+            Self::Qoi(bytes) => ::image::load_from_memory_with_format(bytes, ImageFormat::Qoi)
+                .ok()
+                .map(|d| Arc::new(d.into_rgba8())),
+        }
+    }
+
+    fn approx_bytes(&self) -> usize {
+        match self {
+            Self::Raw(img) => img.as_raw().len(),
+            Self::Qoi(bytes) => bytes.len(),
+        }
+    }
+}
+
+#[derive(Clone)]
+enum HistoryEntry {
+    /// Full (QOI-compressed) pixel snapshot for destructive ops (Crop, Resize, Grayscale, Auto-adjust).
+    Snapshot {
+        pixels: SnapshotPixels,
+        jpeg_bytes: Option<Arc<Vec<u8>>>,
+        mcu_info: Option<JpegMcuInfo>,
+        last_lossless: Option<LosslessCropResult>,
+    },
+    /// Zero-pixel-byte reversible geometric op (Rotate 90° CW/CCW/180°, Flip H/V).
+    Reversible {
+        /// Transform to apply to the current image to reconstruct the target state.
+        transform: LosslessTransform,
+        jpeg_bytes: Option<Arc<Vec<u8>>>,
+        mcu_info: Option<JpegMcuInfo>,
+        last_lossless: Option<LosslessCropResult>,
+    },
 }
 
 impl HistoryEntry {
     fn approx_bytes(&self) -> usize {
-        self.rgba.as_raw().len() + self.jpeg_bytes.as_ref().map_or(0, |b| b.len())
+        match self {
+            Self::Snapshot { pixels, jpeg_bytes, last_lossless, .. } => {
+                pixels.approx_bytes()
+                    + jpeg_bytes.as_ref().map_or(0, |b| b.len())
+                    + last_lossless.as_ref().map_or(0, |r| r.jpeg_bytes.len())
+            }
+            Self::Reversible { jpeg_bytes, last_lossless, .. } => {
+                jpeg_bytes.as_ref().map_or(0, |b| b.len())
+                    + last_lossless.as_ref().map_or(0, |r| r.jpeg_bytes.len())
+            }
+        }
+    }
+}
+
+fn invert_transform(mode: LosslessTransform) -> LosslessTransform {
+    match mode {
+        LosslessTransform::Rotate90Cw => LosslessTransform::Rotate90Ccw,
+        LosslessTransform::Rotate90Ccw => LosslessTransform::Rotate90Cw,
+        LosslessTransform::Rotate180 => LosslessTransform::Rotate180,
+        LosslessTransform::FlipHorizontal => LosslessTransform::FlipHorizontal,
+        LosslessTransform::FlipVertical => LosslessTransform::FlipVertical,
+    }
+}
+
+fn apply_rgba_transform(img: &RgbaImage, mode: LosslessTransform) -> RgbaImage {
+    match mode {
+        LosslessTransform::Rotate90Cw => ::image::imageops::rotate90(img),
+        LosslessTransform::Rotate90Ccw => ::image::imageops::rotate270(img),
+        LosslessTransform::Rotate180 => ::image::imageops::rotate180(img),
+        LosslessTransform::FlipHorizontal => ::image::imageops::flip_horizontal(img),
+        LosslessTransform::FlipVertical => ::image::imageops::flip_vertical(img),
+    }
+}
+
+fn expected_transform_dims((w, h): (u32, u32), mode: LosslessTransform) -> (u32, u32) {
+    match mode {
+        LosslessTransform::Rotate90Cw | LosslessTransform::Rotate90Ccw => (h, w),
+        LosslessTransform::Rotate180 | LosslessTransform::FlipHorizontal | LosslessTransform::FlipVertical => (w, h),
     }
 }
 
@@ -126,10 +213,21 @@ impl ImageProcessor {
     /// Loads an already-decoded full-resolution RGBA image (and optionally attaches the source
     /// path so lossless JPEG operations can read the original JPEG bitstream on demand).
     pub fn load_rgba(&mut self, rgba: RgbaImage, source_path: Option<PathBuf>) {
+        self.load_rgba_arc(Arc::new(rgba), source_path);
+    }
+
+    /// Zero-copy counterpart of [`Self::load_rgba`] when the caller already holds an `Arc<RgbaImage>`.
+    pub fn load_rgba_arc(&mut self, rgba: Arc<RgbaImage>, source_path: Option<PathBuf>) {
         self.clear();
         self.mcu_info = source_path.as_deref().and_then(jpeg_info::inspect_file);
         self.source_path = source_path;
-        self.rgba = Some(Arc::new(rgba));
+        self.rgba = Some(rgba);
+    }
+
+    /// Total approximate memory held across the undo and redo stacks.
+    pub fn history_bytes(&self) -> usize {
+        self.undo_stack.iter().map(HistoryEntry::approx_bytes).sum::<usize>()
+            + self.redo_stack.iter().map(HistoryEntry::approx_bytes).sum::<usize>()
     }
 
     /// Loads a file at full resolution from disk.
@@ -204,34 +302,52 @@ impl ImageProcessor {
         false
     }
 
-    fn capture_entry(&self) -> Option<HistoryEntry> {
-        Some(HistoryEntry {
-            rgba: self.rgba.clone()?,
+    fn capture_snapshot(&self) -> Option<HistoryEntry> {
+        Some(HistoryEntry::Snapshot {
+            pixels: SnapshotPixels::from_rgba(self.rgba.as_ref()?),
             jpeg_bytes: self.jpeg_bytes.clone(),
             mcu_info: self.mcu_info.clone(),
             last_lossless: self.last_lossless.clone(),
         })
     }
 
-    fn restore_entry(&mut self, entry: HistoryEntry) {
-        self.rgba = Some(entry.rgba);
-        self.jpeg_bytes = entry.jpeg_bytes;
-        self.mcu_info = entry.mcu_info;
-        self.last_lossless = entry.last_lossless;
+    fn capture_reversible(&self, transform: LosslessTransform) -> HistoryEntry {
+        HistoryEntry::Reversible {
+            transform,
+            jpeg_bytes: self.jpeg_bytes.clone(),
+            mcu_info: self.mcu_info.clone(),
+            last_lossless: self.last_lossless.clone(),
+        }
     }
 
-    fn push_undo(&mut self) {
-        let Some(entry) = self.capture_entry() else { return };
-        self.undo_stack.push(entry);
+    fn trim_history(&mut self) {
         while self.undo_stack.len() > MAX_HISTORY {
             self.undo_stack.remove(0);
         }
-        let mut total_bytes: usize = self.undo_stack.iter().map(HistoryEntry::approx_bytes).sum();
+        while self.redo_stack.len() > MAX_HISTORY {
+            self.redo_stack.remove(0);
+        }
+        let mut total_bytes = self.history_bytes();
+        // Drop oldest redo entries first when over budget, then oldest undo entries (keeping >= 1 undo).
+        while !self.redo_stack.is_empty() && total_bytes > MAX_HISTORY_BYTES {
+            let removed = self.redo_stack.remove(0);
+            total_bytes = total_bytes.saturating_sub(removed.approx_bytes());
+        }
         while self.undo_stack.len() > 1 && total_bytes > MAX_HISTORY_BYTES {
             let removed = self.undo_stack.remove(0);
             total_bytes = total_bytes.saturating_sub(removed.approx_bytes());
         }
+    }
+
+    fn push_undo_entry(&mut self, entry: HistoryEntry) {
+        self.undo_stack.push(entry);
         self.redo_stack.clear();
+        self.trim_history();
+    }
+
+    fn push_undo(&mut self) {
+        let Some(entry) = self.capture_snapshot() else { return };
+        self.push_undo_entry(entry);
     }
 
     fn apply_pixel_op(&mut self, op: impl FnOnce(&RgbaImage) -> RgbaImage) -> Result<Arc<RgbaImage>, ProcessError> {
@@ -251,12 +367,19 @@ impl ImageProcessor {
         mode: LosslessTransform,
         fallback: impl FnOnce(&RgbaImage) -> RgbaImage,
     ) -> Result<Arc<RgbaImage>, ProcessError> {
+        let cur = self.rgba.clone().ok_or(ProcessError::NoImage)?;
         if self.ensure_lossless_jpeg_loaded()
             && let Some(ref jb) = self.jpeg_bytes
                 && let Ok(res) = lossless_jpeg::transform_lossless(jb, mode)
                     && let Ok(decoded) = ::image::load_from_memory(&res.jpeg_bytes) {
-                        self.push_undo();
                         let next_rgba = Arc::new(decoded.to_rgba8());
+                        // If JPEG lossless transform did not trim edge MCU blocks, undo is strictly reversible.
+                        if next_rgba.dimensions() == expected_transform_dims(cur.dimensions(), mode) {
+                            let rev = self.capture_reversible(invert_transform(mode));
+                            self.push_undo_entry(rev);
+                        } else {
+                            self.push_undo();
+                        }
                         let next_info = jpeg_info::inspect_header(&res.jpeg_bytes);
                         self.jpeg_bytes = Some(Arc::new(res.jpeg_bytes.clone()));
                         self.mcu_info = next_info;
@@ -265,7 +388,16 @@ impl ImageProcessor {
                         self.is_modified = true;
                         return Ok(next_rgba);
                     }
-        self.apply_pixel_op(fallback)
+        // Pure pixel-domain rotate/flip is 100% lossless & reversible: 0 pixel bytes in undo history!
+        let rev = self.capture_reversible(invert_transform(mode));
+        self.push_undo_entry(rev);
+        let next = Arc::new(fallback(&cur));
+        self.rgba = Some(next.clone());
+        self.jpeg_bytes = None;
+        self.mcu_info = None;
+        self.last_lossless = None;
+        self.is_modified = true;
+        Ok(next)
     }
 
     pub fn rotate_left(&mut self) -> Result<Arc<RgbaImage>, ProcessError> {
@@ -320,24 +452,46 @@ impl ImageProcessor {
         self.apply_pixel_op(|img| resize_rgba(img, width, height, keep_aspect_ratio, filter))
     }
 
+    fn apply_history_step(&mut self, entry: HistoryEntry) -> Option<(HistoryEntry, Arc<RgbaImage>)> {
+        let cur = self.rgba.as_ref()?;
+        match entry {
+            HistoryEntry::Snapshot { pixels, jpeg_bytes, mcu_info, last_lossless } => {
+                let restored = pixels.to_rgba()?;
+                let opposite = self.capture_snapshot()?;
+                self.rgba = Some(restored.clone());
+                self.jpeg_bytes = jpeg_bytes;
+                self.mcu_info = mcu_info;
+                self.last_lossless = last_lossless;
+                Some((opposite, restored))
+            }
+            HistoryEntry::Reversible { transform, jpeg_bytes, mcu_info, last_lossless } => {
+                let opposite = self.capture_reversible(invert_transform(transform));
+                let restored = Arc::new(apply_rgba_transform(cur, transform));
+                self.rgba = Some(restored.clone());
+                self.jpeg_bytes = jpeg_bytes;
+                self.mcu_info = mcu_info;
+                self.last_lossless = last_lossless;
+                Some((opposite, restored))
+            }
+        }
+    }
+
     pub fn undo(&mut self) -> Option<Arc<RgbaImage>> {
         let prev = self.undo_stack.pop()?;
-        if let Some(cur) = self.capture_entry() {
-            self.redo_stack.push(cur);
-        }
-        self.restore_entry(prev);
+        let (redo_entry, restored) = self.apply_history_step(prev)?;
+        self.redo_stack.push(redo_entry);
+        self.trim_history();
         self.is_modified = !self.undo_stack.is_empty();
-        self.rgba.clone()
+        Some(restored)
     }
 
     pub fn redo(&mut self) -> Option<Arc<RgbaImage>> {
         let next = self.redo_stack.pop()?;
-        if let Some(cur) = self.capture_entry() {
-            self.undo_stack.push(cur);
-        }
-        self.restore_entry(next);
+        let (undo_entry, restored) = self.apply_history_step(next)?;
+        self.undo_stack.push(undo_entry);
+        self.trim_history();
         self.is_modified = true;
-        self.rgba.clone()
+        Some(restored)
     }
 
     /// Saves the current image to `output_path`.
@@ -626,6 +780,59 @@ mod tests {
         assert!(proc.can_redo());
         let rd = proc.redo().unwrap();
         assert_eq!(rd.dimensions(), (10, 5));
+    }
+
+    #[test]
+    fn reversible_rotate_and_flip_use_zero_undo_bytes_and_round_trip() {
+        let mut proc = ImageProcessor::new();
+        let orig = sample_rgba(512, 384); // 768 KiB raw RGBA
+        proc.load_rgba(orig.clone(), None);
+
+        for _ in 0..5 {
+            proc.rotate_right().unwrap();
+        }
+        proc.flip_horizontal().unwrap();
+        proc.flip_vertical().unwrap();
+        proc.rotate_left().unwrap();
+
+        assert_eq!(proc.history_bytes(), 0, "reversible ops must store 0 pixel bytes");
+        assert!(proc.can_undo());
+
+        // Undo all 8 steps back to exact original pixels.
+        for _ in 0..8 {
+            proc.undo().unwrap();
+        }
+        assert!(!proc.can_undo());
+        assert!(!proc.is_modified());
+        assert_eq!(proc.history_bytes(), 0, "redo stack of reversible ops also stores 0 bytes");
+        assert_eq!(proc.current_rgba().unwrap().as_raw(), orig.as_raw());
+
+        // Redo all 8 steps and verify round-trip.
+        for _ in 0..8 {
+            proc.redo().unwrap();
+        }
+        assert!(proc.is_modified());
+        assert_eq!(proc.history_bytes(), 0);
+    }
+
+    #[test]
+    fn destructive_undo_compresses_large_snapshots_with_qoi() {
+        let mut proc = ImageProcessor::new();
+        // 512×512 smooth gradient = 1 MiB raw RGBA, compresses heavily with QOI.
+        let orig = sample_rgba(512, 512);
+        let raw_bytes = orig.as_raw().len();
+        proc.load_rgba(orig.clone(), None);
+
+        proc.convert_to_grayscale().unwrap();
+        assert!(
+            proc.history_bytes() < raw_bytes * 6 / 10,
+            "expected QOI compression: {} vs raw {}",
+            proc.history_bytes(),
+            raw_bytes
+        );
+
+        let restored = proc.undo().unwrap();
+        assert_eq!(restored.as_raw(), orig.as_raw(), "QOI undo must be bit-exact");
     }
 
     #[test]
