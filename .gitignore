@@ -1,0 +1,19 @@
+/target
+/dist
+**/*.rs.bk
+*.pdb
+.vs/
+.vscode/
+
+# PViewer Rust rewrite
+/vendor/native/.vcpkg/
+/vendor/native/x64/
+/vendor/native/buildtrees/
+/tests/format_compatibility/samples/raw/
+/tests/format_compatibility/samples/large/
+/tests/format_compatibility/generator/bin/
+/tests/format_compatibility/generator/obj/
+/tests/ui/screenshots/*.diff.png
+/tools/legacy-oracle/bin/
+/tools/legacy-oracle/obj/
+/tools/legacy-oracle/out/
