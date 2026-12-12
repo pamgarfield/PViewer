@@ -1,0 +1,38 @@
+#include <winver.h>
+
+// Icon id 1 is the first icon group: Explorer and the taskbar use it, and the
+// registry DefaultIcon "PViewer.ico,0" keeps pointing at the separate .ico file.
+1 ICON "../icons/PViewer.ico"
+
+// CREATEPROCESS_MANIFEST_RESOURCE_ID (1), RT_MANIFEST (24)
+1 24 "pviewer.manifest"
+
+// Same metadata as the legacy PViewer.App.csproj (Company, Product, Description, Copyright, Version).
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "PViewer"
+            VALUE "FileDescription", "Fast Modern Image Viewer with Snipping Tool Fluent UI"
+            VALUE "FileVersion", "1.0.0.0"
+            VALUE "InternalName", "PViewer"
+            VALUE "LegalCopyright", "Copyright \251 2026 PViewer"
+            VALUE "OriginalFilename", "PViewer.exe"
+            VALUE "ProductName", "PViewer"
+            VALUE "ProductVersion", "1.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
