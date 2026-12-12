@@ -1,0 +1,572 @@
+[
+  {
+    "file": "sample_01.jpg",
+    "ext": ".jpg",
+    "width": 320,
+    "height": 240,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Legacy test sample copied unchanged from LEGACY/src/PViewer.Tests/samples/sample_01.jpg"
+  },
+  {
+    "file": "sample_02.png",
+    "ext": ".png",
+    "width": 256,
+    "height": 192,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Legacy test sample copied unchanged from LEGACY/src/PViewer.Tests/samples/sample_02.png"
+  },
+  {
+    "file": "sample_03.webp",
+    "ext": ".webp",
+    "width": 200,
+    "height": 150,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Legacy test sample copied unchanged from LEGACY/src/PViewer.Tests/samples/sample_03.webp"
+  },
+  {
+    "file": "sample_04.bmp",
+    "ext": ".bmp",
+    "width": 160,
+    "height": 120,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Legacy test sample copied unchanged from LEGACY/src/PViewer.Tests/samples/sample_04.bmp"
+  },
+  {
+    "file": "sample_05.ico",
+    "ext": ".ico",
+    "width": 64,
+    "height": 64,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Legacy test sample copied unchanged from LEGACY/src/PViewer.Tests/samples/sample_05.ico"
+  },
+  {
+    "file": "sample_06_anim.gif",
+    "ext": ".gif",
+    "width": 120,
+    "height": 90,
+    "frames": 2,
+    "animated": true,
+    "kind": "ok",
+    "notes": "Legacy 2-frame animated GIF copied unchanged from LEGACY/src/PViewer.Tests/samples/sample_06_anim.gif"
+  },
+  {
+    "file": "sample_07_multipage.tif",
+    "ext": ".tif",
+    "width": 180,
+    "height": 140,
+    "frames": 2,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Legacy 2-page TIFF copied unchanged from LEGACY/src/PViewer.Tests/samples/sample_07_multipage.tif; multi-page, not animated"
+  },
+  {
+    "file": "sample_08.tga",
+    "ext": ".tga",
+    "width": 100,
+    "height": 80,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Legacy test sample copied unchanged from LEGACY/src/PViewer.Tests/samples/sample_08.tga"
+  },
+  {
+    "file": "sample_jpeg.jpeg",
+    "ext": ".jpeg",
+    "width": 300,
+    "height": 200,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit baseline JPEG (.jpeg extension)"
+  },
+  {
+    "file": "sample_jpe.jpe",
+    "ext": ".jpe",
+    "width": 280,
+    "height": 180,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit baseline JPEG (.jpe extension)"
+  },
+  {
+    "file": "sample_jfif.jfif",
+    "ext": ".jfif",
+    "width": 260,
+    "height": 170,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit baseline JFIF JPEG (.jfif extension)"
+  },
+  {
+    "file": "sample_dib.dib",
+    "ext": ".dib",
+    "width": 240,
+    "height": 160,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 24-bit uncompressed Windows BMP/DIB (BMP3 header)"
+  },
+  {
+    "file": "sample_rle.rle",
+    "ext": ".rle",
+    "width": 220,
+    "height": 140,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit palettized Windows BMP with BI_RLE8 (compression=1) encoding"
+  },
+  {
+    "file": "sample_tiff.tiff",
+    "ext": ".tiff",
+    "width": 250,
+    "height": 160,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated single-page 8-bit RGB LZW TIFF (.tiff extension)"
+  },
+  {
+    "file": "sample_cur.cur",
+    "ext": ".cur",
+    "width": 48,
+    "height": 32,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated Windows cursor (ICO structure with idType=2 and hotspot 4,4)"
+  },
+  {
+    "file": "sample_heic.heic",
+    "ext": ".heic",
+    "width": 451,
+    "height": 461,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Downloaded rainbow-451x461.heic from strukturag/libheif (LGPL-3.0); Magick.NET lacks HEIC write support on Windows"
+  },
+  {
+    "file": "sample_heif.heif",
+    "ext": ".heif",
+    "width": 29,
+    "height": 100,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Downloaded RGB_8__29x100.heif from bigcat88/pillow_heif (BSD-3-Clause); Magick.NET lacks HEIF write support on Windows"
+  },
+  {
+    "file": "sample_avif.avif",
+    "ext": ".avif",
+    "width": 230,
+    "height": 150,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit AVIF (ISOBMFF ftyp=avif)"
+  },
+  {
+    "file": "sample_jxl.jxl",
+    "ext": ".jxl",
+    "width": 210,
+    "height": 130,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit JPEG XL codestream (FF 0A)"
+  },
+  {
+    "file": "sample_psd.psd",
+    "ext": ".psd",
+    "width": 200,
+    "height": 120,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit RGB PSD with composite image + 2 layers (Background, Overlay); composite decoder yields 1 frame"
+  },
+  {
+    "file": "sample_psd16.psd",
+    "ext": ".psd",
+    "width": 140,
+    "height": 90,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 16-bit RGB PSD (RLE compressed); composite decoder yields 1 frame"
+  },
+  {
+    "file": "sample_pcx.pcx",
+    "ext": ".pcx",
+    "width": 190,
+    "height": 120,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit 24bpp ZSoft PCX (magic 0A 05 01 08)"
+  },
+  {
+    "file": "sample_dds.dds",
+    "ext": ".dds",
+    "width": 128,
+    "height": 96,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated DirectDraw Surface compressed with DXT1 (BC1, FourCC=DXT1)"
+  },
+  {
+    "file": "sample_dds_dxt5.dds",
+    "ext": ".dds",
+    "width": 160,
+    "height": 96,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated DirectDraw Surface with alpha channel compressed with DXT5 (BC3, FourCC=DXT5)"
+  },
+  {
+    "file": "sample_svg.svg",
+    "ext": ".svg",
+    "width": 300,
+    "height": 180,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Hand-written clean SVG (no scripts/external refs); intrinsic width=200 height=120 viewBox=0 0 200 120; expected decoded size at 144 DPI (1.5x) is 300x180"
+  },
+  {
+    "file": "sample_jp2.jp2",
+    "ext": ".jp2",
+    "width": 230,
+    "height": 155,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit JPEG 2000 Part 1 container (JP2)"
+  },
+  {
+    "file": "sample_j2k.j2k",
+    "ext": ".j2k",
+    "width": 195,
+    "height": 125,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit raw JPEG 2000 codestream (FF 4F FF 51)"
+  },
+  {
+    "file": "sample_pbm.pbm",
+    "ext": ".pbm",
+    "width": 136,
+    "height": 88,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 1-bit binary Portable Bitmap (P4)"
+  },
+  {
+    "file": "sample_pgm.pgm",
+    "ext": ".pgm",
+    "width": 132,
+    "height": 86,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit grayscale binary Portable Graymap (P5)"
+  },
+  {
+    "file": "sample_ppm.ppm",
+    "ext": ".ppm",
+    "width": 144,
+    "height": 92,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit RGB binary Portable Pixmap (P6)"
+  },
+  {
+    "file": "sample_qoi.qoi",
+    "ext": ".qoi",
+    "width": 176,
+    "height": 112,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit QOI (magic qoif)"
+  },
+  {
+    "file": "sample_exr.exr",
+    "ext": ".exr",
+    "width": 120,
+    "height": 80,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 16-bit half-float RGB OpenEXR (chlist pixel type=HALF)"
+  },
+  {
+    "file": "sample_hdr.hdr",
+    "ext": ".hdr",
+    "width": 140,
+    "height": 90,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated Radiance RGBE HDR (#?RADIANCE)"
+  },
+  {
+    "file": "exif_orientation_6.jpg",
+    "ext": ".jpg",
+    "width": 200,
+    "height": 300,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "EXIF Orientation=6 fixture; stored pixels 300x200, displayed size after auto-orient (90 CW) is 200x300"
+  },
+  {
+    "file": "exif_camera.jpg",
+    "ext": ".jpg",
+    "width": 264,
+    "height": 176,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "EXIF metadata fixture: Make='PViewerCam', Model='Test 1', LensModel='50mm Lens', FNumber=28/10, ExposureTime=1/60, ISOSpeedRatings=100, FocalLength=42/10, DateTimeOriginal='2024:05:01 12:34:56'"
+  },
+  {
+    "file": "progressive.jpg",
+    "ext": ".jpg",
+    "width": 272,
+    "height": 184,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated progressive JPEG (contains SOF2 marker FF C2)"
+  },
+  {
+    "file": "png16.png",
+    "ext": ".png",
+    "width": 164,
+    "height": 108,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 16-bit/channel RGB PNG (IHDR bitDepth=16, colorType=2)"
+  },
+  {
+    "file": "alpha.png",
+    "ext": ".png",
+    "width": 184,
+    "height": 124,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Generated 8-bit RGBA PNG with transparent and semi-transparent regions (IHDR bitDepth=8, colorType=6)"
+  },
+  {
+    "file": "gif_delays.gif",
+    "ext": ".gif",
+    "width": 140,
+    "height": 90,
+    "frames": 3,
+    "animated": true,
+    "kind": "ok",
+    "notes": "Generated 3-frame animated GIF with delays 10, 1, 50 centiseconds (100 ms, 20 ms floor, 500 ms)"
+  },
+  {
+    "file": "corrupt/zero_bytes.jpg",
+    "ext": ".jpg",
+    "width": null,
+    "height": null,
+    "frames": 0,
+    "animated": false,
+    "kind": "corrupt",
+    "notes": "Empty 0-byte file with .jpg extension; must return decode error without panic"
+  },
+  {
+    "file": "corrupt/truncated.jpg",
+    "ext": ".jpg",
+    "width": null,
+    "height": null,
+    "frames": 0,
+    "animated": false,
+    "kind": "corrupt",
+    "notes": "First 50% (1352 of 2704 bytes) of sample_jpeg.jpeg; truncated JPEG stream"
+  },
+  {
+    "file": "corrupt/garbage.png",
+    "ext": ".png",
+    "width": null,
+    "height": null,
+    "frames": 0,
+    "animated": false,
+    "kind": "corrupt",
+    "notes": "4096 deterministic pseudo-random bytes with .png extension (first byte != 0x89)"
+  },
+  {
+    "file": "corrupt/png_named.jpg",
+    "ext": ".jpg",
+    "width": 256,
+    "height": 192,
+    "frames": 1,
+    "animated": false,
+    "kind": "ok",
+    "notes": "Valid 256x192 PNG (exact copy of sample_02.png) renamed to .jpg; decoder must sniff magic bytes and succeed"
+  },
+  {
+    "file": "corrupt/text_named.bmp",
+    "ext": ".bmp",
+    "width": null,
+    "height": null,
+    "frames": 0,
+    "animated": false,
+    "kind": "corrupt",
+    "notes": "51-byte plain UTF-8 text file renamed to .bmp"
+  },
+  {
+    "file": "corrupt/bomb_header.png",
+    "ext": ".png",
+    "width": null,
+    "height": null,
+    "frames": 0,
+    "animated": false,
+    "kind": "corrupt",
+    "notes": "Decompression bomb fixture: valid PNG signature + IHDR claiming 100000x100000 + tiny IDAT; must be rejected as TooLarge without allocating"
+  },
+  {
+    "file": "large/huge_20000x15000.png",
+    "ext": ".png",
+    "width": 20000,
+    "height": 15000,
+    "frames": 1,
+    "animated": false,
+    "kind": "large",
+    "notes": "Stream-encoded 20000x15000 8-bit RGB PNG (~3.77 MB on disk); exceeds 16384 px GPU texture edge, must downscale for display within memory limits"
+  },
+  {
+    "file": "raw/sample_cr2.cr2",
+    "ext": ".cr2",
+    "width": 3522,
+    "height": 2348,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #1018 Canon EOS 20D (RAW 3:2); Magick/LibRaw full=3522x2348, EXIF Image=3504x2336, embedded IFD0 JPEG preview=1536x1024"
+  },
+  {
+    "file": "raw/sample_cr3.cr3",
+    "ext": ".cr3",
+    "width": 3407,
+    "height": 2271,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #4659 Canon EOS R6 (3:2); Magick/LibRaw full=3407x2271, EXIF=3408x2272"
+  },
+  {
+    "file": "raw/sample_nef.nef",
+    "ext": ".nef",
+    "width": 2482,
+    "height": 1648,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #5227 Nikon D2H (12-bit compressed 3:2); Magick/LibRaw full=2482x1648, EXIF SubIFD=2496x1648"
+  },
+  {
+    "file": "raw/sample_nrw.nrw",
+    "ext": ".nrw",
+    "width": 4624,
+    "height": 3470,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #3381 Nikon COOLPIX P1000 (12-bit uncompressed 4:3); Magick/LibRaw & EXIF SubIFD=4624x3470"
+  },
+  {
+    "file": "raw/sample_arw.arw",
+    "ext": ".arw",
+    "width": 2784,
+    "height": 1872,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #1582 Sony ILCE-7S (14-bit compressed 3:2); Magick/LibRaw=2784x1872, EXIF SubIFD=2816x1872 / ExifImage=2768x1848"
+  },
+  {
+    "file": "raw/sample_dng.dng",
+    "ext": ".dng",
+    "width": 1920,
+    "height": 1080,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #2649 Canon EOS 5D Mark III (16-bit 16:9 DNG); Magick/LibRaw & EXIF SubIFD=1920x1080"
+  },
+  {
+    "file": "raw/sample_orf.orf",
+    "ext": ".orf",
+    "width": 3720,
+    "height": 2800,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #2150 Olympus E-420 (16-bit 4:3); Magick/LibRaw & EXIF IFD0=3720x2800"
+  },
+  {
+    "file": "raw/sample_rw2.rw2",
+    "ext": ".rw2",
+    "width": 1904,
+    "height": 1276,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #7010 Panasonic DMC-LX7 (3:2); Magick/LibRaw & PanasonicRaw IFD0=1904x1276, embedded JPEG preview=1920x1280"
+  },
+  {
+    "file": "raw/sample_pef.pef",
+    "ext": ".pef",
+    "width": 3896,
+    "height": 2616,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #2239 Pentax K10D (12-bit compressed 3:2); Magick/LibRaw=3896x2616, EXIF IFD0=3936x2624"
+  },
+  {
+    "file": "raw/sample_raf.raf",
+    "ext": ".raf",
+    "width": 2012,
+    "height": 1521,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #2726 Fujifilm FinePix S5000 (4:3 SuperCCD); Magick/LibRaw=2012x1521 (raw grid 2500x2499), embedded JPEG preview=1280x960"
+  },
+  {
+    "file": "raw/sample_raw.raw",
+    "ext": ".raw",
+    "width": 3096,
+    "height": 2319,
+    "frames": 1,
+    "animated": false,
+    "kind": "raw",
+    "notes": "CC0 raw.pixls.us #2282 Panasonic DMC-FZ8 (4:3; camera natively uses .RAW extension); Magick/LibRaw=3096x2319, PanasonicRaw IFD0=3130x2319"
+  }
+]
