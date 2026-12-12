@@ -6,6 +6,27 @@ A fast, lightweight, native Windows image viewer and editor built with **Rust** 
 
 Grab the latest Windows 64-bit installer (**`PViewer-1.0.0-Setup.exe`**) from [**GitHub Releases**](https://github.com/pamgarfield/PViewer/releases/latest).
 
+<p align="center">
+  <img src="docs/screenshots/preview.gif" alt="PViewer Preview" width="840" />
+</p>
+
+## Screenshots
+
+| Dark Mode | Light Mode |
+| :---: | :---: |
+| ![PViewer Dark Mode](docs/screenshots/dark-mode.png) | ![PViewer Light Mode](docs/screenshots/light-mode.png) |
+
+| Info Panel (EXIF & Histogram) | Interactive Crop Mode |
+| :---: | :---: |
+| ![PViewer Info Panel](docs/screenshots/info-panel.png) | ![PViewer Crop Mode](docs/screenshots/crop-mode.png) |
+
+<details open>
+<summary><strong>Settings (Fluent Design)</strong></summary>
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="PViewer Settings" width="760" />
+</p>
+</details>
+
 ## Highlights
 
 - **Fast startup & instant folder stepping:** ~10–18 ms cold open on typical images, **0–2 ms** prefetched folder navigation, and **0 VRAM** usage via Slint's pure-Rust CPU software renderer.
